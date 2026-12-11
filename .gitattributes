@@ -1,0 +1,5 @@
+*.accdb binary
+*.pdf   binary
+*.png   binary
+*.jpg   binary
+*.sql   linguist-detectable=true

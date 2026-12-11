@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Podatkovni makro na tabeli Posudba, događaj Before Change.
+  Izvučen iz originalne Access baze (.accdb) (formatiran radi čitljivosti).
+
+  Ako je DatumPovratka prazan (posudba je aktivna), traži se druga
+  aktivna posudba istog primjerka. Ako postoji, spremanje se prekida
+  porukom "Ovaj primjerak je vec posudjen". Trenutni zapis se izuzima
+  iz provjere, pa izmjena postojeće posudbe ne javlja grešku.
+-->
+<DataMacro Event="BeforeChange" xmlns="http://schemas.microsoft.com/office/accessservices/2009/11/application">
+  <Statements>
+    <ConditionalBlock>
+      <If>
+        <Condition>IsNull([DatumPovratka])</Condition>
+        <Statements>
+          <Action Name="SetLocalVar">
+            <Argument Name="Name">TrenutnaPosudba</Argument>
+            <Argument Name="Value">IIf([IsInsert],0,[PosudbaID])</Argument>
+          </Action>
+          <LookUpRecord>
+            <Data Alias="P">
+              <Reference>Posudba</Reference>
+              <WhereCondition>[P].[PrimjerakID]=[Posudba].[PrimjerakID] And IsNull([P].[DatumPovratka]) And [P].[PosudbaID]&lt;&gt;[TrenutnaPosudba]</WhereCondition>
+            </Data>
+            <Statements>
+              <Action Name="RaiseError">
+                <Argument Name="Number">1001</Argument>
+                <Argument Name="Description">"Ovaj primjerak je vec posudjen"</Argument>
+              </Action>
+            </Statements>
+          </LookUpRecord>
+        </Statements>
+      </If>
+    </ConditionalBlock>
+  </Statements>
+</DataMacro>

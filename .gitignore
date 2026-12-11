@@ -1,0 +1,11 @@
+# Access lock fajlovi (nastaju dok je baza otvorena)
+*.laccdb
+*.ldb
+
+# lokalne SQLite baze napravljene iz sql/sqlite/biblioteka.sql
+*.db
+
+# sistem
+.DS_Store
+Thumbs.db
+desktop.ini
