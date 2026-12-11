@@ -9,6 +9,8 @@
 Evidencija knjiga, fizičkih primjeraka, čitatelja i posudbi, s pravilima koja sprječavaju
 da isti primjerak istovremeno bude izdat dvama čitateljima.
 
+**🌐 Bosanski · [English](README.en.md)**
+
 ![Microsoft Access](https://img.shields.io/badge/Microsoft_Access-A4373A?style=for-the-badge&logo=microsoftaccess&logoColor=white)
 [![SQL](https://img.shields.io/badge/SQL-10_upita-E7AD52?style=for-the-badge&logo=databricks&logoColor=white)](sql/)
 [![SQLite](https://img.shields.io/badge/SQLite-port-003B57?style=for-the-badge&logo=sqlite&logoColor=white)](sql/sqlite/biblioteka.sql)
