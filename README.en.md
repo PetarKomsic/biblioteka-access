@@ -9,7 +9,7 @@
 Tracks books, physical copies, readers and loans, with rules that stop the same copy
 from being lent to two readers at the same time.
 
-**🌐 English · [Bosanski](README.md)**
+**🌐 English · [BHS](README.md)**
 
 ![Microsoft Access](https://img.shields.io/badge/Microsoft_Access-A4373A?style=for-the-badge&logo=microsoftaccess&logoColor=white)
 [![SQL](https://img.shields.io/badge/SQL-10_queries-E7AD52?style=for-the-badge&logo=databricks&logoColor=white)](sql/)
@@ -30,7 +30,7 @@ from being lent to two readers at the same time.
 </p>
 
 > **Note on language.** The application itself (Access forms, web demo, table and column names,
-> error messages) is in Bosnian, the language of the course. This page explains it in English.
+> error messages) is in BHS (Bosnian/Croatian/Serbian), the language of the course. This page explains it in English.
 > A short glossary is at the [bottom](#-glossary).
 
 ---
@@ -148,7 +148,7 @@ erDiagram
 
 ## 🛡️ Database rules
 
-| Field / table | Rule (Validation Rule) | Message (in Bosnian) |
+| Field / table | Rule (Validation Rule) | Message (in BHS) |
 |---|---|---|
 | `Knjiga.ISBN` | `Like "#############"` + unique index | *ISBN must have 13 digits, no dashes* |
 | `Knjiga.GodinaIzdanja` | `Between 1 And Year(Date())` | *Enter a publication year from 1 to the current year* |
@@ -344,7 +344,7 @@ Reader names and e-mail addresses are made up (`citateljN@example.com`).
 
 ## 📖 Glossary
 
-| Bosnian | English |
+| BHS | English |
 |---|---|
 | Autor | Author |
 | Knjiga | Book (a title / edition) |
