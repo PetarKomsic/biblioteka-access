@@ -19,9 +19,21 @@
       const saved = JSON.parse(localStorage.getItem(STORE_KEY));
       if (saved && saved.knjige) return saved;
     } catch (_) { /* oštećen zapis: koristi početne podatke */ }
-    return clone(window.SEED);
+    return freshSeed();
   }
-  function save() { localStorage.setItem(STORE_KEY, JSON.stringify(db)); }
+  /* Datumi iz Access baze se pomjeraju tako da najnovija posudba bude od prije 3 dana:
+     demo uvijek ima i aktivne posudbe i posudbe koje kasne, bez obzira na današnji datum. */
+  function freshSeed() {
+    const s = clone(window.SEED);
+    const last = s.posudbe.reduce((m, p) => (p.datumPosudbe > m ? p.datumPosudbe : m), "");
+    const shift = Math.round((new Date(addDays(todayISO(), -3) + "T00:00:00") - new Date(last + "T00:00:00")) / 864e5);
+    for (const p of s.posudbe) for (const k of ["datumPosudbe", "rokPovratka", "datumPovratka"]) if (p[k]) p[k] = addDays(p[k], shift);
+    return s;
+  }
+  function save() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(db)); }
+    catch (_) { toast("Promjene nije moguće sačuvati u ovom pregledniku."); }
+  }
   const nextId = (arr) => arr.reduce((m, r) => Math.max(m, r.id), 0) + 1;
   const byId = (arr, id) => arr.find((r) => r.id === Number(id));
 
@@ -49,6 +61,8 @@
     const [y, m, d] = iso.split("-").map(Number);
     return `${d}. ${m}. ${y}.`;
   }
+  /* bosanska množina: 1 / 2-4 / 5+ (11-14 idu u treći oblik) */
+  const plural = (n, one, few, many) => { const d = n % 10, h = n % 100; return d === 1 && h !== 11 ? one : d >= 2 && d <= 4 && (h < 12 || h > 14) ? few : many; };
   const MJESECI = ["", "januar", "februar", "mart", "april", "maj", "juni", "juli", "august", "septembar", "oktobar", "novembar", "decembar"];
 
   const autorIme = (id) => { const a = byId(db.autori, id); return a ? `${a.ime} ${a.prezime}` : "—"; };
@@ -92,12 +106,18 @@
     });
   }
   let toastTimer;
-  function toast(text) {
+  function toast(text, undo) {
     const t = $("#toast");
     t.textContent = text;
+    if (undo) {
+      const b = document.createElement("button");
+      b.className = "toast-undo"; b.textContent = "Poništi";
+      b.onclick = () => { t.classList.remove("show"); undo(); };
+      t.append(b);
+    }
     t.classList.add("show");
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => t.classList.remove("show"), 2400);
+    toastTimer = setTimeout(() => t.classList.remove("show"), undo ? 6000 : 2400);
   }
 
   /* ------------------------------------------------------------ SQL */
@@ -182,7 +202,7 @@ End If`,
     while ((m = tokens.exec(sql))) {
       out += esc(sql.slice(last, m.index));
       const [t] = m;
-      if (m[1]) out += `<span style="color:var(--muted)">${esc(t)}</span>`;
+      if (m[1]) out += `<span class="cm">${esc(t)}</span>`;
       else if (m[2]) out += `<span class="str">${esc(t)}</span>`;
       else if (m[3]) out += `<span class="prm">${esc(t)}</span>`;
       else if (m[4]) out += `<span class="fn">${esc(t)}</span>`;
@@ -197,27 +217,16 @@ End If`,
   /* ------------------------------------------------------------ tabela */
   function table(cols, rows, { foot, rowAttr } = {}) {
     if (!rows.length) return `<div class="table-wrap"><div class="empty">Nema zapisa.</div></div>`;
-    const th = cols.map((c) => `<th class="${c.num ? "num" : ""}">${esc(c.label)}</th>`).join("");
+    const th = cols.map((c) => `<th class="${c.num ? "num" : ""}">${c.label ? esc(c.label) : `<span class="sr-only">Status</span>`}</th>`).join("");
     const tr = rows.map((r) => `<tr ${rowAttr ? rowAttr(r) : ""}>${cols.map((c) => {
       const v = c.html ? c.html(r) : esc(c.get ? c.get(r) : r[c.key]);
       return `<td class="${c.num ? "num" : ""} ${c.mono ? "mono" : ""}">${v}</td>`;
     }).join("")}</tr>`).join("");
     const tf = foot ? `<tfoot><tr>${foot.map((f) => `<td class="${f.num ? "num" : ""}">${esc(f.text ?? "")}</td>`).join("")}</tr></tfoot>` : "";
-    return `<div class="table-wrap"><table><thead><tr>${th}</tr></thead><tbody>${tr}</tbody>${tf}</table></div>`;
+    return `<div class="table-wrap" tabindex="0" role="region" aria-label="Tabela"><table><thead><tr>${th}</tr></thead><tbody>${tr}</tbody>${tf}</table></div>`;
   }
   const statusBadge = (p) => !isActive(p) ? `<span class="badge ok">Vraćeno</span>`
     : isLate(p) ? `<span class="badge late">Kasni</span>` : `<span class="badge active">Aktivna</span>`;
-
-  /* ------------------------------------------------------------ ikone */
-  const ICON = {
-    book: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
-    users: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
-    pen: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
-    out: '<path d="M5 12h14"/><path d="M12 5l7 7-7 7"/>',
-    back: '<path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/>',
-    chart: '<path d="M3 3v18h18"/><rect x="7" y="12" width="3" height="6"/><rect x="12" y="8" width="3" height="10"/><rect x="17" y="5" width="3" height="13"/>',
-  };
-  const svg = (name) => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[name]}</svg>`;
 
   /* ============================================================ VIEWS */
   const view = $("#view");
@@ -227,12 +236,16 @@ End If`,
   function go(name, { push = true } = {}) {
     if (!views[name]) name = "meni";
     current = name;
+    $("#app").dataset.band = name;
     if (push && location.hash !== "#" + name) history.pushState(null, "", "#" + name);
     $$("#nav button").forEach((b) => { if (b.dataset.go === name) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
     $("#nav").classList.remove("open");
+    $("#menu-toggle").setAttribute("aria-expanded", "false");
     view.style.animation = "none"; void view.offsetWidth; view.style.animation = "";
     views[name]();
+    document.title = `${$("h2", view)?.textContent || "Biblioteka"} · Biblioteka`;
     window.scrollTo({ top: 0 });
+    if (push) view.focus({ preventScroll: true });
   }
   const rerender = () => views[current]();
 
@@ -242,30 +255,38 @@ End If`,
     const kasne = aktivne.filter(isLate);
     const slobodni = db.primjerci.filter((p) => !primjerakIzdat(p.id)).length;
     const tiles = [
-      ["knjige", "book", "Knjige", "Naslovi i njihovi primjerci"],
-      ["citatelji", "users", "Čitatelji", "Članovi biblioteke"],
-      ["autori", "pen", "Autori", "Autori knjiga u fondu"],
-      ["posudba", "out", "Nova posudba", "Izdavanje slobodnog primjerka"],
-      ["povrat", "back", "Povrat knjige", "Upis datuma povratka"],
-      ["izvjestaji", "chart", "Izvještaji", "Pregledi, upiti i statistika"],
+      ["knjige", "var(--b-knjige)", "Knjige", "Naslovi i njihovi primjerci"],
+      ["citatelji", "var(--b-citatelji)", "Čitatelji", "Članovi biblioteke"],
+      ["autori", "var(--b-autori)", "Autori", "Autori knjiga u fondu"],
+      ["posudba", "var(--b-posudba)", "Nova posudba", "Izdavanje slobodnog primjerka"],
+      ["povrat", "var(--b-povrat)", "Povrat knjige", "Upis datuma povratka"],
+      ["izvjestaji", "var(--b-izvjestaji)", "Izvještaji", "Pregledi, upiti i statistika"],
     ];
     view.innerHTML = `
       <section class="hero">
         <div>
-          <div class="eyebrow">Glavni meni</div>
           <h2>Dobro došli u biblioteku</h2>
           <p>Evidencija knjiga, fizičkih primjeraka, čitatelja i posudbi. Web verzija Access aplikacije, s istim pravilima i upitima.</p>
         </div>
       </section>
-      <section class="stats">
-        <div class="stat"><b>${db.knjige.length}</b><span>naslova u katalogu</span></div>
-        <div class="stat good"><b>${slobodni}<small style="font-size:1rem;color:var(--cream-dim)"> / ${db.primjerci.length}</small></b><span>slobodnih primjeraka</span></div>
-        <div class="stat"><b>${aktivne.length}</b><span>aktivnih posudbi</span></div>
-        <div class="stat warn"><b>${kasne.length}</b><span>posudbi kasni</span></div>
-      </section>
-      <section class="tiles">
-        ${tiles.map(([go, ic, t, s]) => `<button class="tile" data-go="${go}"><span class="ico">${svg(ic)}</span><b>${t}</b><span>${s}</span></button>`).join("")}
+      <p class="ledger">
+        <span><b>${db.knjige.length}</b> naslova u katalogu</span>
+        <span><b>${slobodni} / ${db.primjerci.length}</b> slobodnih primjeraka</span>
+        <span><b>${aktivne.length}</b> ${plural(aktivne.length, "aktivna posudba", "aktivne posudbe", "aktivnih posudbi")}</span>
+        <button class="${kasne.length ? "late" : ""}" data-report="kasne"><b>${kasne.length}</b> ${plural(kasne.length, "posudba kasni", "posudbe kasne", "posudbi kasni")}</button>
+      </p>
+      <ul class="index">
+        ${tiles.map(([go, c, t, s]) => `<li><button data-go="${go}" style="--c:${c}"><b>${t}</b><span>${s}</span></button></li>`).join("")}
+      </ul>
+      <section class="try">
+        <h3>Kako isprobati za minutu</h3>
+        <ol>
+          <li>U <button class="link-btn" data-go="posudba">Novoj posudbi</button> odaberite primjerak označen s (izdat): podatkovni makro odbija drugu aktivnu posudbu istog primjerka.</li>
+          <li>U <button class="link-btn" data-go="povrat">Povratu</button> upišite datum povratka. Posudba ostaje u historiji s rokom, pa se vidi da li je vraćena na vrijeme.</li>
+          <li>U <button class="link-btn" data-go="izvjestaji">Izvještajima</button> otvorite SQL ispod tabele: to je originalni upit iz Access baze.</li>
+        </ol>
       </section>`;
+    $("[data-report]", view).addEventListener("click", (e) => { reportSel = e.currentTarget.dataset.report; go("izvjestaji"); });
   };
 
   /* ------------------------------------------------------------ CRUD forma */
@@ -283,13 +304,13 @@ End If`,
 
     view.innerHTML = `
       <div class="page-head">
-        <div><div class="eyebrow">Forma</div><h2>${cfg.title}</h2><p>${cfg.subtitle}</p></div>
+        <div><h2>${cfg.title}</h2><p>${cfg.subtitle}</p></div>
       </div>
       <div class="split">
         <aside class="panel list">
           <input class="list-search" type="search" placeholder="Pretraži…" value="${esc(st.q)}" aria-label="Pretraga">
-          <div class="list-items" role="listbox">
-            ${filtered().map((r) => `<button class="list-item" role="option" data-id="${r.id}" aria-selected="${r.id === st.id}">${cfg.listItem(r)}</button>`).join("") || `<div class="empty">Nema rezultata.</div>`}
+          <div class="list-items">
+            ${filtered().map((r) => `<button class="list-item" data-id="${r.id}" ${r.id === st.id ? 'aria-current="true"' : ""}>${cfg.listItem(r)}</button>`).join("") || `<div class="empty">Nema rezultata.</div>`}
           </div>
         </aside>
         <section class="panel">
@@ -316,7 +337,7 @@ End If`,
     const search = $(".list-search", view);
     search.addEventListener("input", () => {
       st.q = search.value;
-      $(".list-items", view).innerHTML = filtered().map((r) => `<button class="list-item" role="option" data-id="${r.id}" aria-selected="${r.id === st.id}">${cfg.listItem(r)}</button>`).join("") || `<div class="empty">Nema rezultata.</div>`;
+      $(".list-items", view).innerHTML = filtered().map((r) => `<button class="list-item" data-id="${r.id}" ${r.id === st.id ? 'aria-current="true"' : ""}>${cfg.listItem(r)}</button>`).join("") || `<div class="empty">Nema rezultata.</div>`;
     });
     $(".list-items", view).addEventListener("click", (e) => {
       const b = e.target.closest(".list-item"); if (!b) return;
@@ -357,8 +378,8 @@ End If`,
     const v = rec ? (f.value ? f.value(rec) : rec[f.key]) ?? "" : f.default ?? "";
     const input = f.options
       ? `<select name="${f.key}"><option value="">— odaberite —</option>${f.options().map((o) => `<option value="${o.value}" ${String(o.value) === String(v) ? "selected" : ""}>${esc(o.label)}</option>`).join("")}</select>`
-      : `<input name="${f.key}" value="${esc(v)}" ${f.attrs || ""} placeholder="${esc(f.placeholder || "")}">`;
-    return `<label class="field ${f.full ? "full" : ""}"><span>${f.label}</span>${input}${f.hint ? `<small>${f.hint}</small>` : ""}<span class="err" data-err="${f.key}"></span></label>`;
+      : `<input name="${f.key}" value="${esc(v)}" ${f.attrs || ""} placeholder="${esc(f.placeholder || "")}" aria-describedby="err-${f.key}">`;
+    return `<label class="field ${f.full ? "full" : ""}"><span>${f.label}</span>${input}${f.hint ? `<small>${f.hint}</small>` : ""}<span class="err" id="err-${f.key}" data-err="${f.key}"></span></label>`;
   }
 
   const notBlank = (label, fem = false) => (v) => /\S/.test(v) ? "" : `${label} ne smije biti ${fem ? "prazan" : "prazno"}`;
@@ -392,9 +413,9 @@ End If`,
         <h3>Primjerci <span class="tag">${prim.length}</span></h3>
         <div class="chips">${prim.map((p) => {
           const out = primjerakIzdat(p.id);
-          return `<span class="chip ${out ? "out" : ""}" title="${out ? "Izdat" : "Slobodan"}"><i></i>${esc(p.inv)}
-            <button class="link-btn" data-del-prim="${p.id}" aria-label="Ukloni ${esc(p.inv)}" style="color:var(--cream-dim);text-decoration:none">×</button></span>`;
-        }).join("") || `<span style="color:var(--cream-dim)">Nijedan primjerak još nije unesen.</span>`}</div>
+          return `<span class="chip ${out ? "out" : ""}" title="${out ? "Izdat" : "Slobodan"}"><i></i>${esc(p.inv)}<span class="sr-only">${out ? ", izdat" : ", slobodan"}</span>
+            <button class="chip-x" data-del-prim="${p.id}" aria-label="Ukloni ${esc(p.inv)}"><svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.8"/></svg></button></span>`;
+        }).join("") || `<span class="muted">Nijedan primjerak još nije unesen.</span>`}</div>
         <div class="inline-add">
           <input id="new-inv" placeholder="INV-021" maxlength="7" aria-label="Novi inventarni broj">
           <button class="btn" id="add-inv">Dodaj primjerak</button>
@@ -478,8 +499,8 @@ End If`,
     extra: (r) => {
       const k = sortBy(db.knjige.filter((x) => x.autorId === r.id), (x) => x.naslov);
       return `<div class="subform"><h3>Knjige autora</h3>${k.length
-        ? `<div class="chips">${k.map((x) => `<button class="chip" data-open-book="${x.id}" style="cursor:pointer;font-family:var(--font-body)">${esc(x.naslov)} · ${x.godina}</button>`).join("")}</div>`
-        : `<span style="color:var(--cream-dim)">Nema knjiga.</span>`}</div>`;
+        ? `<div class="chips">${k.map((x) => `<button class="chip chip-link" data-open-book="${x.id}">${esc(x.naslov)} · ${x.godina}</button>`).join("")}</div>`
+        : `<span class="muted">Nema knjiga.</span>`}</div>`;
     },
     bind: () => $$("[data-open-book]", view).forEach((b) => b.addEventListener("click", () => {
       knjigeState.id = Number(b.dataset.openBook); go("knjige");
@@ -493,9 +514,9 @@ End If`,
     const slobodni = primjerci.filter((p) => !primjerakIzdat(p.id));
     const t = todayISO();
     view.innerHTML = `
-      <div class="page-head"><div><div class="eyebrow">Forma</div><h2>Nova posudba</h2>
+      <div class="page-head"><div><h2>Nova posudba</h2>
         <p>Odaberite čitatelja i primjerak. Ako je primjerak već izdat, podatkovni makro zaustavlja spremanje, kao u Accessu.</p></div></div>
-      <div class="split" style="grid-template-columns:1fr 360px">
+      <div class="split split-side">
         <section class="panel">
           <form class="form-grid" id="loan-form" novalidate>
             <label class="field full"><span>Čitatelj</span>
@@ -515,15 +536,15 @@ End If`,
         </section>
         <aside class="panel">
           <div class="panel-title"><span>Slobodni primjerci</span><span class="tag">${slobodni.length}</span></div>
-          <div class="list-items" style="max-height:440px">
-            ${slobodni.map((p) => `<button class="list-item" data-pick="${p.id}"><b>${esc(byId(db.knjige, p.knjigaId)?.naslov)}</b><small class="mono">${esc(p.inv)}</small></button>`).join("") || `<div class="empty">Svi primjerci su izdati.</div>`}
+          <div class="list-items">
+            ${slobodni.map((p) => `<button class="list-item" data-pick="${p.id}" aria-pressed="false"><b>${esc(byId(db.knjige, p.knjigaId)?.naslov)}</b><small><code>${esc(p.inv)}</code></small></button>`).join("") || `<div class="empty">Svi primjerci su izdati.</div>`}
           </div>
         </aside>
       </div>`;
     const form = $("#loan-form", view);
     $$("[data-pick]", view).forEach((b) => b.addEventListener("click", () => {
       form.elements.primjerak.value = b.dataset.pick;
-      $$("[data-pick]", view).forEach((x) => x.setAttribute("aria-selected", x === b));
+      $$("[data-pick]", view).forEach((x) => x.setAttribute("aria-pressed", x === b));
     }));
     $("#loan-save", view).addEventListener("click", () => {
       const f = form.elements;
@@ -548,20 +569,20 @@ End If`,
     if (!rows.some((r) => r.id === povratSel)) povratSel = rows[0]?.id ?? null;
     const sel = rows.find((r) => r.id === povratSel);
     view.innerHTML = `
-      <div class="page-head"><div><div class="eyebrow">Forma</div><h2>Povrat knjige</h2>
+      <div class="page-head"><div><h2>Povrat knjige</h2>
         <p>Odaberite aktivnu posudbu i upišite stvarni datum povratka. Rok ostaje sačuvan, pa se kašnjenje vidi i nakon povrata.</p></div></div>
-      <div class="split" style="grid-template-columns:1fr 360px">
+      <div class="split split-side">
         <section>
           ${table([
             { label: "Čitatelj", get: (r) => `${r.ime} ${r.prezime}` }, { label: "Naslov", key: "naslov" },
             { label: "Primjerak", key: "inv", mono: true }, { label: "Rok", get: (r) => fmtDate(r.rokPovratka) },
             { label: "Status", html: statusBadge },
-          ], rows, { rowAttr: (r) => `class="clickable" data-id="${r.id}" aria-selected="${r.id === povratSel}"` })}
+          ], rows, { rowAttr: (r) => `class="clickable${r.id === povratSel ? " selected" : ""}" data-id="${r.id}" tabindex="0" ${r.id === povratSel ? 'aria-current="true"' : ""}` })}
         </section>
         <aside class="panel">
           ${sel ? `
           <div class="panel-title"><span>Posudba #${sel.id}</span>${statusBadge(sel)}</div>
-          <div class="form-grid" style="grid-template-columns:1fr">
+          <div class="form-grid one-col">
             <div class="field"><span>Čitatelj</span><div>${esc(sel.ime)} ${esc(sel.prezime)} · <code>${esc(sel.clanskiBroj)}</code></div></div>
             <div class="field"><span>Primjerak</span><div><code>${esc(sel.inv)}</code> · ${esc(sel.naslov)}</div></div>
             <div class="field"><span>Posuđeno / rok</span><div>${fmtDate(sel.datumPosudbe)} → ${fmtDate(sel.rokPovratka)}</div></div>
@@ -571,13 +592,19 @@ End If`,
           : `<div class="empty">Nema aktivnih posudbi.</div>`}
         </aside>
       </div>`;
-    $$("tr[data-id]", view).forEach((tr) => tr.addEventListener("click", () => { povratSel = Number(tr.dataset.id); rerender(); }));
+    const pick = (tr) => { povratSel = Number(tr.dataset.id); rerender(); $(`tr[data-id="${povratSel}"]`, view)?.focus(); };
+    $$("tr[data-id]", view).forEach((tr) => {
+      tr.addEventListener("click", () => pick(tr));
+      tr.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(tr); } });
+    });
     $("#ret-save", view)?.addEventListener("click", () => {
       const d = $("#ret-date", view).value;
       if (!d) return message("Unesite datum povratka.");
       if (d < sel.datumPosudbe) return message("Rok povratka i datum povratka ne mogu biti prije datuma posudbe.");
-      byId(db.posudbe, sel.id).datumPovratka = d; save();
-      toast(`Povrat evidentiran: ${sel.inv}`); povratSel = null; rerender();
+      const p = byId(db.posudbe, sel.id);
+      p.datumPovratka = d; save();
+      povratSel = null; rerender();
+      toast(`Povrat evidentiran: ${sel.inv}`, () => { p.datumPovratka = null; save(); povratSel = p.id; if (current === "povrat") rerender(); });
     });
   };
 
@@ -620,7 +647,7 @@ End If`,
         const rows = [...m].sort((a, b) => b[0].localeCompare(a[0])).map(([k, n]) => ({ godina: +k.slice(0, 4), mjesec: +k.slice(5), n }));
         const max = Math.max(...rows.map((r) => r.n), 1);
         const total = rows.reduce((s, r) => s + r.n, 0);
-        return `<div class="panel" style="margin-bottom:1rem"><div class="bars">${[...rows].reverse().map((r) =>
+        return `<div class="panel panel-chart"><div class="bars">${[...rows].reverse().map((r) =>
           `<div class="bar"><span>${MJESECI[r.mjesec]} ${r.godina}.</span><div class="bar-track"><div class="bar-fill" style="width:${(r.n / max) * 100}%"></div></div><b>${r.n}</b></div>`).join("")}</div></div>`
           + table([{ label: "Godina", key: "godina", num: true }, { label: "Mjesec", key: "mjesec", num: true }, { label: "Broj posudbi", key: "n", num: true }],
             rows, { foot: [{ text: "Ukupno" }, { text: "" }, { text: total, num: true }] });
@@ -637,7 +664,7 @@ End If`,
           .filter((r) => r.n).sort((a, b) => b.n - a.n || collator.compare(a.naslov, b.naslov));
         const max = Math.max(...rows.map((r) => r.n), 1);
         return `<div class="panel"><div class="bars">${rows.map((r) =>
-          `<div class="bar" style="grid-template-columns:minmax(120px,240px) 1fr 40px"><span>${esc(r.naslov)}</span><div class="bar-track"><div class="bar-fill" style="width:${(r.n / max) * 100}%"></div></div><b>${r.n}</b></div>`).join("")}</div></div>`;
+          `<div class="bar bar-wide"><span>${esc(r.naslov)}</span><div class="bar-track"><div class="bar-fill" style="width:${(r.n / max) * 100}%"></div></div><b>${r.n}</b></div>`).join("")}</div></div>`;
       } },
     { id: "unakrsni", title: "Posudbe po čitatelju", tag: "Upit · unakrsni", sql: "PosudbaPoCitatelju",
       desc: "Unakrsni (crosstab) upit: redovi su čitatelji, kolone godine, u presjeku broj posudbi.",
@@ -677,13 +704,13 @@ End If`,
         `<option value="${esc(c.clanskiBroj)}" ${c.clanskiBroj === paramVal.clanski ? "selected" : ""}>${esc(c.clanskiBroj)} · ${esc(c.ime)} ${esc(c.prezime)}</option>`).join("")}</select></label></div>`;
     }
     view.innerHTML = `
-      <div class="page-head"><div><div class="eyebrow">Izvještaji i upiti</div><h2>Pregledi</h2>
+      <div class="page-head"><div><h2>Izvještaji i upiti</h2>
         <p>Pet izvještaja iz Access baze i dodatni upiti. Ispod svakog pregleda je originalni SQL izvučen iz .accdb fajla.</p></div></div>
       <div class="report-layout">
-        <nav class="report-menu">${REPORTS.map((x) => x.group ? `<h4>${x.group}</h4>`
+        <nav class="report-menu" aria-label="Izvještaji i upiti">${REPORTS.map((x) => x.group ? `<h3 class="report-group">${x.group}</h3>`
           : `<button data-rep="${x.id}" aria-current="${x.id === r.id}">${x.title}</button>`).join("")}</nav>
         <section>
-          <div class="report-head"><div><h3>${r.title}</h3><p>${r.desc}</p></div><span class="tag">${r.tag}</span></div>
+          <div class="report-head"><div><h3 class="report-title">${r.title}</h3><p>${r.desc}</p></div><span class="tag">${r.tag}</span></div>
           ${paramHTML}
           <div id="rep-body">${r.render(paramVal[r.param])}</div>
           ${sqlBlock(r.sql)}
@@ -699,21 +726,18 @@ End If`,
   /* ------------------------------------------------------------ o projektu */
   views.projekat = () => {
     view.innerHTML = `
-      <div class="page-head"><div><div class="eyebrow">O projektu</div><h2>Upravljanje bibliotekom</h2>
+      <div class="page-head"><div><h2>Upravljanje bibliotekom</h2>
         <p>Seminarski rad iz predmeta KN220 Baze podataka, PMF Univerziteta u Sarajevu. Originalna aplikacija je urađena u Microsoft Accessu, a ova stranica je njena web verzija.</p></div></div>
       <div class="about">
         <section class="panel">
           <div class="panel-title"><span>ER dijagram</span></div>
-          <img src="assets/er-dijagram.png" alt="ER dijagram: Autor, Knjiga, Primjerak, Čitatelj i Posudba s vezama 1:N" loading="lazy">
-          <div class="panel-title" style="margin-top:1.25rem"><span>Veze u Microsoft Accessu</span></div>
-          <img src="assets/relacije.png" alt="Prozor Relationships u Accessu s pet tabela i četiri veze" loading="lazy">
+          <img src="assets/er-dijagram.png" width="1262" height="602" alt="ER dijagram: Autor, Knjiga, Primjerak, Čitatelj i Posudba s vezama 1:N" loading="lazy">
+          <div class="panel-title panel-title-gap"><span>Veze u Microsoft Accessu</span></div>
+          <img src="assets/relacije.png" width="1001" height="515" alt="Prozor Relationships u Accessu s pet tabela i četiri veze" loading="lazy">
         </section>
         <section class="panel">
           <div class="panel-title"><span>Šta baza sadrži</span></div>
-          <div class="spec">
-            <div><b>5</b><span>tabela</span></div><div><b>10</b><span>upita</span></div>
-            <div><b>9</b><span>formi</span></div><div><b>5</b><span>izvještaja</span></div>
-          </div>
+          <p class="spec"><b>5</b> tabela · <b>10</b> upita · <b>9</b> formi · <b>5</b> izvještaja</p>
           <ul>
             <li><b>Knjiga i primjerak su odvojeni.</b> Isti naslov može imati više fizičkih kopija, a posudba se veže za tačno određeni primjerak.</li>
             <li><b>Referencijalni integritet</b> na sve četiri veze, bez kaskadnog brisanja.</li>
@@ -753,7 +777,7 @@ End If`,
   });
   $("#reset").addEventListener("click", async () => {
     if (!(await message("Vratiti početne podatke iz Access baze? Sve promjene napravljene na ovoj stranici bit će izgubljene.", { confirm: true }))) return;
-    db = clone(window.SEED); save();
+    db = freshSeed(); save();
     [knjigeState, citateljiState, autoriState].forEach((s) => { s.id = undefined; s.q = ""; });
     toast("Početni podaci su vraćeni."); rerender();
   });
@@ -762,7 +786,17 @@ End If`,
     const b = e.target.closest("[data-go]");
     if (b) go(b.dataset.go);
   });
-  $("#menu-toggle").addEventListener("click", () => $("#nav").classList.toggle("open"));
+  $("#menu-toggle").addEventListener("click", () => {
+    const open = $("#nav").classList.toggle("open");
+    $("#menu-toggle").setAttribute("aria-expanded", String(open));
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && $("#nav").classList.contains("open")) {
+      $("#nav").classList.remove("open");
+      $("#menu-toggle").setAttribute("aria-expanded", "false");
+      $("#menu-toggle").focus();
+    }
+  });
   window.addEventListener("popstate", () => { if (!$("#app").hidden) go(location.hash.slice(1) || "meni", { push: false }); });
 
   if (sessionStorage.getItem(SESSION_KEY)) showApp();
