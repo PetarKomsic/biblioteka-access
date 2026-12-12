@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/assets/library-bg.jpg" width="120" alt="Pixel-art biblioteka" style="border-radius:16px">
+<img src="docs/assets/bookshelf.png" width="120" alt="Minecraft bookshelf">
 
 # 📚 Biblioteka
 
@@ -18,6 +18,8 @@ da isti primjerak istovremeno bude izdat dvama čitateljima.
 
 **[🌐 Otvori web demo](https://petarkomsic.github.io/biblioteka-access/)** &nbsp;·&nbsp;
 **[🗄️ SQL kod](sql/)**
+
+<sub>ℹ️ Sva imena čitatelja i e-mail adrese u demou su nasumično generisani, ne radi se o stvarnim osobama.</sub>
 
 <sub>Projekat iz predmeta <b>KN220 Baze podataka</b> · Prirodno-matematički fakultet, Univerzitet u Sarajevu · 2026/2027.</sub>
 
@@ -327,7 +329,7 @@ biblioteka-access/
 
 </div>
 
-Imena čitatelja i e-mail adrese su izmišljeni (`citateljN@example.com`).
+Imena čitatelja i e-mail adrese su nasumično generisani i ne pripadaju stvarnim osobama (`citateljN@example.com`).
 
 ---
 

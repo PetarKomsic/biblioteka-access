@@ -448,7 +448,7 @@ End If`,
   const citateljiState = { id: undefined, q: "" };
   views.citatelji = () => crudView({
     table: "citatelji", state: citateljiState, idLabel: "CitateljID",
-    title: "Čitatelji", subtitle: "Članovi biblioteke. Članski broj je jedinstven i prati format CL-001.",
+    title: "Čitatelji", subtitle: "Članovi biblioteke. Članski broj je jedinstven i prati format CL-001. Imena i e-mail adrese su nasumično generisani, ne radi se o stvarnim osobama.",
     sort: [(r) => r.prezime, (r) => r.ime],
     listText: (r) => `${r.ime} ${r.prezime} ${r.clanskiBroj} ${r.email || ""}`,
     listItem: (r) => {

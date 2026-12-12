@@ -172,7 +172,7 @@ a.btn-primary { color: #fff; }
 .login-foot {
   position: absolute; bottom: 1rem; left: 50%; transform: translateX(-50%);
   width: max-content; max-width: calc(100% - 2rem);
-  margin: 0; padding: .35rem .9rem; text-align: center; font-size: .95rem;
+  margin: 0; padding: .45rem .9rem; text-align: center; font-size: .95rem;
   background: var(--ink); color: var(--paper);
 }
 @keyframes rise { from { opacity: 0; transform: translateY(10px); } }

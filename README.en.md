@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/assets/library-bg.jpg" width="120" alt="Pixel-art library" style="border-radius:16px">
+<img src="docs/assets/bookshelf.png" width="120" alt="Minecraft bookshelf">
 
 # 📚 Biblioteka (Library)
 
@@ -18,6 +18,8 @@ from being lent to two readers at the same time.
 
 **[🌐 Open the live demo](https://petarkomsic.github.io/biblioteka-access/)** &nbsp;·&nbsp;
 **[🗄️ SQL code](sql/)**
+
+<sub>ℹ️ All reader names and e-mail addresses in the demo are randomly generated and do not belong to real people.</sub>
 
 <sub>Course project for <b>KN220 Databases</b> · Faculty of Science, University of Sarajevo · 2026/2027</sub>
 
@@ -338,7 +340,7 @@ biblioteka-access/
 
 </div>
 
-Reader names and e-mail addresses are made up (`citateljN@example.com`).
+Reader names and e-mail addresses are randomly generated and do not belong to real people (`citateljN@example.com`).
 
 ---
 
